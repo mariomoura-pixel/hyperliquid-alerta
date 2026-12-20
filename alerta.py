@@ -2,7 +2,7 @@
 Condições (cripto perp, fora do top 50 CoinGecko, RSI14 15m > 80):
   A) está no top 10 de valorização 24h
   B) está no top 10 de valorização 15m
-Env: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (sem eles = só imprime). Env: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (GitHub secrets), SOURCE_TAG, RSI_MIN (default 80)."""
+Env: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (GitHub secrets; sem eles = só imprime), SOURCE_TAG, RSI_MIN (default 80)."""
 import json, os, time, urllib.request, urllib.parse, concurrent.futures as cf
 API="https://api.hyperliquid.xyz/info"
 RSI_MIN=float(os.environ.get("RSI_MIN","80"))
@@ -77,6 +77,7 @@ if os.environ.get("TELEGRAM_BOT_TOKEN") and not tok: print("AVISO: o secret TELE
 if os.environ.get("TELEGRAM_CHAT_ID") and not chat: print("AVISO: o secret TELEGRAM_CHAT_ID não contém um ID numérico")
 TAG=os.environ.get("SOURCE_TAG","")
 for m in msgs:
+    if TAG: m=f"{TAG}\n"+m      # identifica a origem (ex.: 🐙 [GitHub]) em todos os alertas
     print(m)
     if tok and chat:
         urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage",data=urllib.parse.urlencode({"chat_id":chat,"text":m,"parse_mode":"HTML","disable_web_page_preview":"true"}).encode(),timeout=30)
