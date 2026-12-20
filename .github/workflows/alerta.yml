@@ -3,6 +3,8 @@ name: Alerta Hyperliquid RSI
 on:
   schedule:
     - cron: "*/15 * * * *"   # de 15 em 15 minutos (UTC); o GitHub pode atrasar alguns minutos
+  push:
+    branches: [teste-envio]  # um envio para este ramo dispara uma mensagem de teste
   workflow_dispatch:         # permite correr manualmente no separador Actions
     inputs:
       teste:
@@ -44,7 +46,7 @@ jobs:
         # O GitHub nao garante os agendamentos de 15 em 15 min (na pratica arrancam a cada 35-70 min).
         # Por isso cada execucao faz 4 verificacoes com ~15 min de intervalo; o "concurrency" evita sobreposicoes.
         run: |
-          if [ "${{ inputs.teste }}" = "true" ]; then
+          if [ "${{ inputs.teste }}" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
             TEST_SEND=1 python3 -I alerta.py
             exit $?
           fi
