@@ -67,7 +67,9 @@ if hits:
                 +"\n\n".join(bloco(a) for a in sorted(hits,key=lambda a:-a['rsi15']))
                 +f"\n\n🕐 {ts}\n⚠️ Não é recomendação de investimento.")
 print(f"{ts} | candidatos fora top50: {[(a['name'],round(a['rsi15'] or 0,1)) for a in cand]}")
-tok,chat=os.environ.get("TELEGRAM_BOT_TOKEN"),os.environ.get("TELEGRAM_CHAT_ID")
+# .strip(): remove espaços/quebras de linha coladas por engano nos secrets
+tok=(os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
+chat=(os.environ.get("TELEGRAM_CHAT_ID") or "").strip()
 TAG=os.environ.get("SOURCE_TAG","")
 for m in msgs:
     print(m)

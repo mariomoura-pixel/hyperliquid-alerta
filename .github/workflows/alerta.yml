@@ -12,7 +12,7 @@ concurrency:
 jobs:
   alerta:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -36,4 +36,12 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SOURCE_TAG: "🐙 [GitHub]"
-        run: python3 -I alerta.py
+        # O GitHub nao garante os agendamentos de 15 em 15 min (na pratica arrancam a cada 35-70 min).
+        # Por isso cada execucao faz 4 verificacoes com ~15 min de intervalo; o "concurrency" evita sobreposicoes.
+        run: |
+          falhas=0
+          for i in 1 2 3 4; do
+            python3 -I alerta.py || falhas=$((falhas+1))
+            [ "$i" -lt 4 ] && sleep 840
+          done
+          [ "$falhas" -eq 0 ]
