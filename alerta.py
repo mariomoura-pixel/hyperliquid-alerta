@@ -75,4 +75,12 @@ for m in msgs:
     print(m)
     if tok and chat:
         urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage",data=urllib.parse.urlencode({"chat_id":chat,"text":m,"parse_mode":"HTML","disable_web_page_preview":"true"}).encode(),timeout=30)
+if os.environ.get("TEST_SEND")=="1":
+    top=max(cand,key=lambda a:a["rsi15"] or 0) if cand else None
+    estado=(f"Maior RSI 15m fora do top 50 agora: <b>{top['name']}</b> {top['rsi15']:.1f}" if top else "Sem candidatos agora.")
+    m=(f"🧪 <b>Teste de envio a partir do GitHub</b>\nLigação GitHub → Telegram a funcionar.\n"
+       f"{estado}\nAlertas reais agora: {len(hits)}\n🕐 {ts}")
+    if TAG: m=f"{TAG}\n"+m
+    print(m)
+    if tok and chat: urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage",data=urllib.parse.urlencode({"chat_id":chat,"text":m,"parse_mode":"HTML","disable_web_page_preview":"true"}).encode(),timeout=30)
 if not msgs: print("Sem alertas.")

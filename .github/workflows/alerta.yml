@@ -3,7 +3,12 @@ name: Alerta Hyperliquid RSI
 on:
   schedule:
     - cron: "*/15 * * * *"   # de 15 em 15 minutos (UTC); o GitHub pode atrasar alguns minutos
-  workflow_dispatch: {}      # permite correr manualmente no separador Actions
+  workflow_dispatch:         # permite correr manualmente no separador Actions
+    inputs:
+      teste:
+        description: "Enviar mensagem de teste para o Telegram (corre 1 vez, sem esperar 45 min)"
+        type: boolean
+        default: false
 
 concurrency:
   group: alerta
@@ -39,6 +44,10 @@ jobs:
         # O GitHub nao garante os agendamentos de 15 em 15 min (na pratica arrancam a cada 35-70 min).
         # Por isso cada execucao faz 4 verificacoes com ~15 min de intervalo; o "concurrency" evita sobreposicoes.
         run: |
+          if [ "${{ inputs.teste }}" = "true" ]; then
+            TEST_SEND=1 python3 -I alerta.py
+            exit $?
+          fi
           falhas=0
           for i in 1 2 3 4; do
             python3 -I alerta.py || falhas=$((falhas+1))
