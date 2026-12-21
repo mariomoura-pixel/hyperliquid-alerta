@@ -2,7 +2,7 @@ name: Alerta Hyperliquid RSI
 
 on:
   schedule:
-    - cron: "*/15 * * * *"   # de 15 em 15 minutos (UTC); o GitHub pode atrasar alguns minutos
+    - cron: "*/15 * * * *"   # arranque pedido de 15 em 15 min (UTC); cada execucao verifica de 5 em 5 min
   push:
     branches: [teste-envio]  # um envio para este ramo dispara uma mensagem de teste
   workflow_dispatch:         # permite correr manualmente no separador Actions
@@ -34,6 +34,14 @@ jobs:
           path: top50.txt
           key: top50-${{ steps.hoje.outputs.dia }}
 
+      # Memoria dos ultimos alertas (para a pausa de 1 hora por ativo), passada de execucao em execucao
+      - name: Repor memoria dos alertas
+        uses: actions/cache/restore@v4
+        with:
+          path: estado.json
+          key: estado-${{ github.run_id }}
+          restore-keys: estado-
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -43,16 +51,30 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SOURCE_TAG: "🐙 [GitHub]"
-        # O GitHub nao garante os agendamentos de 15 em 15 min (na pratica arrancam a cada 35-70 min).
-        # Por isso cada execucao faz 4 verificacoes com ~15 min de intervalo; o "concurrency" evita sobreposicoes.
+          STATE_FILE: estado.json
+          PAUSA_MIN: "60"
+          RSI_SUBIDA: "5"
+        # O GitHub nao garante os agendamentos (na pratica arrancam a cada 35-70 min).
+        # Por isso cada execucao faz 9 verificacoes com ~5 min de intervalo; o "concurrency" evita sobreposicoes.
         run: |
           if [ "${{ inputs.teste }}" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
             TEST_SEND=1 python3 -I alerta.py
             exit $?
           fi
           falhas=0
-          for i in 1 2 3 4; do
+          for i in 1 2 3 4 5 6 7 8 9; do
+            t0=$(date +%s)
             python3 -I alerta.py || falhas=$((falhas+1))
-            [ "$i" -lt 4 ] && sleep 840
+            if [ "$i" -lt 9 ]; then
+              espera=$((300 - ($(date +%s) - t0)))
+              [ "$espera" -gt 0 ] && sleep "$espera"
+            fi
           done
           [ "$falhas" -eq 0 ]
+
+      - name: Guardar memoria dos alertas
+        if: always() && hashFiles('estado.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: estado.json
+          key: estado-${{ github.run_id }}

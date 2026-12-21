@@ -52,6 +52,20 @@ for a in cand:
     k=post({"type":"candleSnapshot","req":{"coin":a["name"],"interval":"15m","startTime":now-150*900000,"endTime":now}})
     a["rsi15"]=rsi([float(x["c"]) for x in k]) if k else None
 hits=[a for a in cand if a["rsi15"] and a["rsi15"]>RSI_MIN and a["chg15"] is not None]
+# Pausa por ativo: o mesmo ativo só volta a ser enviado passada PAUSA_MIN minutos,
+# a não ser que o RSI tenha subido pelo menos RSI_SUBIDA pontos desde o último alerta.
+STATE_FILE=os.environ.get("STATE_FILE","")
+PAUSA_MIN=float(os.environ.get("PAUSA_MIN","60")); RSI_SUBIDA=float(os.environ.get("RSI_SUBIDA","5"))
+estado={}
+if STATE_FILE and os.path.exists(STATE_FILE):
+    try: estado=json.load(open(STATE_FILE))
+    except Exception: estado={}
+def pode_enviar(a):
+    e=estado.get(a["name"])
+    return not e or now-e["t"]>=PAUSA_MIN*60000 or a["rsi15"]>=e["rsi"]+RSI_SUBIDA
+retidos=[a["name"] for a in hits if not pode_enviar(a)]
+hits=[a for a in hits if pode_enviar(a)]
+if retidos: print(f"Em pausa (já alertados há menos de {PAUSA_MIN:g} min): {retidos}")
 ts=time.strftime("%d/%m/%Y %H:%M UTC",time.gmtime(now/1000))
 def bloco(a):
     tags=" · ".join(t for t,S in (("Top 10 em 24h",top24),("Top 10 em 15m",top15)) if a["name"] in S)
@@ -97,4 +111,8 @@ if os.environ.get("TEST_SEND")=="1":
     print(m)
     if tok and chats: enviar(m)
 if not msgs: print("Sem alertas.")
+if STATE_FILE and hits and tok and chats and not FALHOU:
+    for a in hits: estado[a["name"]]={"t":now,"rsi":round(a["rsi15"],1)}
+    estado={k:v for k,v in estado.items() if now-v["t"]<24*3600000}
+    json.dump(estado,open(STATE_FILE,"w"))
 if FALHOU: raise SystemExit(1)
