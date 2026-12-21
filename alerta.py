@@ -72,15 +72,22 @@ import re
 _t=re.search(r"\d{6,}:[A-Za-z0-9_-]{30,}",os.environ.get("TELEGRAM_BOT_TOKEN") or "")
 tok=_t.group(0) if _t else ""
 _c=re.findall(r"-?\d{5,}",os.environ.get("TELEGRAM_CHAT_ID") or "")
-chat=_c[-1] if _c else ""
+chats=list(dict.fromkeys(_c))  # um ou mais IDs (pessoa ou grupo), separados por virgula
+chat=",".join(chats)
+def enviar(m):
+    for cid in chats:
+      try:
+        urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage",data=urllib.parse.urlencode({"chat_id":cid,"text":m,"parse_mode":"HTML","disable_web_page_preview":"true"}).encode(),timeout=30)
+      except Exception as e:  # uma falha num destino não impede o envio aos outros
+        print(f"ERRO no envio para o destino {cid[:3]}…: {e}".replace(tok,"***")); global FALHOU; FALHOU=True
+FALHOU=False
 if os.environ.get("TELEGRAM_BOT_TOKEN") and not tok: print("AVISO: o secret TELEGRAM_BOT_TOKEN não contém um token válido do Telegram")
 if os.environ.get("TELEGRAM_CHAT_ID") and not chat: print("AVISO: o secret TELEGRAM_CHAT_ID não contém um ID numérico")
 TAG=os.environ.get("SOURCE_TAG","")
 for m in msgs:
     if TAG: m=f"{TAG}\n"+m      # identifica a origem (ex.: 🐙 [GitHub]) em todos os alertas
     print(m)
-    if tok and chat:
-        urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage",data=urllib.parse.urlencode({"chat_id":chat,"text":m,"parse_mode":"HTML","disable_web_page_preview":"true"}).encode(),timeout=30)
+    if tok and chats: enviar(m)
 if os.environ.get("TEST_SEND")=="1":
     top=max(cand,key=lambda a:a["rsi15"] or 0) if cand else None
     estado=(f"Maior RSI 15m fora do top 50 agora: <b>{top['name']}</b> {top['rsi15']:.1f}" if top else "Sem candidatos agora.")
@@ -88,5 +95,6 @@ if os.environ.get("TEST_SEND")=="1":
        f"{estado}\nAlertas reais agora: {len(hits)}\n🕐 {ts}")
     if TAG: m=f"{TAG}\n"+m
     print(m)
-    if tok and chat: urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage",data=urllib.parse.urlencode({"chat_id":chat,"text":m,"parse_mode":"HTML","disable_web_page_preview":"true"}).encode(),timeout=30)
+    if tok and chats: enviar(m)
 if not msgs: print("Sem alertas.")
+if FALHOU: raise SystemExit(1)
