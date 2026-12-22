@@ -89,11 +89,17 @@ _c=re.findall(r"-?\d{5,}",os.environ.get("TELEGRAM_CHAT_ID") or "")
 chats=list(dict.fromkeys(_c))  # um ou mais IDs (pessoa ou grupo), separados por virgula
 chat=",".join(chats)
 def enviar(m):
+    global FALHOU
     for cid in chats:
-      try:
-        urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage",data=urllib.parse.urlencode({"chat_id":cid,"text":m,"parse_mode":"HTML","disable_web_page_preview":"true"}).encode(),timeout=30)
-      except Exception as e:  # uma falha num destino não impede o envio aos outros
-        print(f"ERRO no envio para o destino {cid[:3]}…: {e}".replace(tok,"***")); global FALHOU; FALHOU=True
+      for tentativa in range(1,5):  # falhas de rede momentâneas: tenta até 4 vezes
+        try:
+          urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage",data=urllib.parse.urlencode({"chat_id":cid,"text":m,"parse_mode":"HTML","disable_web_page_preview":"true"}).encode(),timeout=30)
+          if tentativa>1: print(f"Enviado à tentativa {tentativa} para o destino {cid[:3]}…")
+          break
+        except Exception as e:  # uma falha num destino não impede o envio aos outros
+          print(f"ERRO no envio para o destino {cid[:3]}… (tentativa {tentativa}/4): {e}".replace(tok,"***"))
+          if getattr(e,"code",None)==400 or tentativa==4: FALHOU=True; break
+          time.sleep(5*tentativa)
 FALHOU=False
 if os.environ.get("TELEGRAM_BOT_TOKEN") and not tok: print("AVISO: o secret TELEGRAM_BOT_TOKEN não contém um token válido do Telegram")
 if os.environ.get("TELEGRAM_CHAT_ID") and not chat: print("AVISO: o secret TELEGRAM_CHAT_ID não contém um ID numérico")
